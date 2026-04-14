@@ -1,0 +1,1145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NKEF — Brick Kiln Field Monitor · Bihar</title>
+
+<!-- Leaflet -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+
+<!-- Leaflet MarkerCluster -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.css"/>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.Default.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.min.js"></script>
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg: #0a0d12;
+    --surface: #111520;
+    --surface2: #161b28;
+    --border: #1e2535;
+    --border2: #252d42;
+    --text: #e2e8f4;
+    --text-muted: #6b7a99;
+    --text-dim: #3d4d6a;
+    --accent: #3b82f6;
+    --accent-glow: rgba(59,130,246,0.15);
+    --red: #ef4444;
+    --red-glow: rgba(239,68,68,0.2);
+    --orange: #f97316;
+    --orange-glow: rgba(249,115,22,0.2);
+    --green: #22c55e;
+    --green-glow: rgba(34,197,94,0.2);
+    --gold: #f59e0b;
+    --mono: 'Space Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+    --sidebar-w: 320px;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { width:100%; height:100%; overflow:hidden; background:var(--bg); color:var(--text); font-family:var(--sans); }
+
+  /* ── LAYOUT ── */
+  #app { display:flex; height:100vh; width:100vw; }
+
+  /* ── SIDEBAR ── */
+  #sidebar {
+    width: var(--sidebar-w);
+    height: 100%;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    z-index: 1000;
+    overflow: hidden;
+  }
+
+  #sidebar-header {
+    padding: 18px 16px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .org-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .org-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%,100% { opacity:1; }
+    50% { opacity:0.4; }
+  }
+
+  .org-name {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--accent);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .map-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1.3;
+  }
+
+  .map-subtitle {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 2px;
+    font-family: var(--mono);
+  }
+
+  /* Stats row */
+  #stats-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1px;
+    background: var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .stat-box {
+    background: var(--surface);
+    padding: 10px 8px;
+    text-align: center;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  .stat-box:hover { background: var(--surface2); }
+
+  .stat-box.active { background: var(--accent-glow); }
+
+  .stat-num {
+    font-family: var(--mono);
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .stat-num.red { color: var(--red); }
+  .stat-num.orange { color: var(--orange); }
+  .stat-num.green { color: var(--green); }
+  .stat-num.total { color: var(--text); }
+
+  .stat-label {
+    font-size: 9px;
+    color: var(--text-muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-top: 3px;
+  }
+
+  /* Search */
+  #search-wrap {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  #search-input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    padding: 8px 12px 8px 32px;
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 12px;
+    outline: none;
+    transition: border-color 0.2s;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236b7a99' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.35-4.35'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: 10px center;
+  }
+
+  #search-input:focus { border-color: var(--accent); }
+  #search-input::placeholder { color: var(--text-dim); }
+
+  /* Filter tabs */
+  #filter-tabs {
+    display: flex;
+    gap: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .ftab {
+    flex: 1;
+    padding: 8px 4px;
+    text-align: center;
+    font-size: 10px;
+    font-family: var(--mono);
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    color: var(--text-muted);
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+
+  .ftab:hover { color: var(--text); background: var(--surface2); }
+  .ftab.active-all { color: var(--text); border-color: var(--accent); }
+  .ftab.active-high { color: var(--red); border-color: var(--red); }
+  .ftab.active-medium { color: var(--orange); border-color: var(--orange); }
+  .ftab.active-low { color: var(--green); border-color: var(--green); }
+
+  /* Kiln list */
+  #kiln-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 0;
+  }
+
+  #kiln-list::-webkit-scrollbar { width: 4px; }
+  #kiln-list::-webkit-scrollbar-track { background: transparent; }
+  #kiln-list::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  .kiln-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    cursor: pointer;
+    border-bottom: 1px solid transparent;
+    transition: background 0.15s;
+    position: relative;
+  }
+
+  .kiln-item:hover { background: var(--surface2); }
+  .kiln-item.active { background: var(--accent-glow); border-left: 2px solid var(--accent); }
+
+  .kiln-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .dot-high { background: var(--red); box-shadow: 0 0 6px var(--red-glow); }
+  .dot-medium { background: var(--orange); box-shadow: 0 0 6px var(--orange-glow); }
+  .dot-low { background: var(--green); box-shadow: 0 0 6px var(--green-glow); }
+
+  .kiln-info { flex: 1; min-width: 0; }
+
+  .kiln-name {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .kiln-meta {
+    font-size: 10px;
+    color: var(--text-muted);
+    margin-top: 1px;
+    font-family: var(--mono);
+  }
+
+  .kiln-badge {
+    font-size: 9px;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-family: var(--mono);
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    flex-shrink: 0;
+  }
+
+  .badge-high { background: rgba(239,68,68,0.15); color: var(--red); }
+  .badge-medium { background: rgba(249,115,22,0.12); color: var(--orange); }
+  .badge-low { background: rgba(34,197,94,0.12); color: var(--green); }
+
+  /* Zone section */
+  .zone-header {
+    padding: 6px 12px;
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--text-dim);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+
+  /* Bottom bar */
+  #sidebar-footer {
+    padding: 10px 12px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .footer-text {
+    font-size: 9px;
+    color: var(--text-dim);
+    font-family: var(--mono);
+  }
+
+  .unvisited-badge {
+    font-size: 9px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: rgba(245,158,11,0.15);
+    color: var(--gold);
+    font-family: var(--mono);
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  .unvisited-badge:hover { background: rgba(245,158,11,0.25); }
+
+  /* ── MAP CONTAINER ── */
+  #map-wrap {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+  }
+
+  #map { width: 100%; height: 100%; }
+
+  /* MAP CONTROLS */
+  #map-controls {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 800;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .ctrl-group {
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+  }
+
+  .ctrl-btn {
+    display: block;
+    padding: 8px 12px;
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.2s;
+    border-bottom: 1px solid var(--border);
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+    background: transparent;
+    border-left: none;
+    border-right: none;
+    border-top: none;
+    width: 100%;
+    text-align: left;
+  }
+
+  .ctrl-btn:last-child { border-bottom: none; }
+  .ctrl-btn:hover { background: var(--surface2); color: var(--text); }
+  .ctrl-btn.active { background: var(--accent-glow); color: var(--accent); }
+
+  /* Unvisited panel */
+  #unvisited-panel {
+    position: absolute;
+    bottom: 12px;
+    right: 12px;
+    z-index: 800;
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 12px 14px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+    display: none;
+    max-width: 240px;
+  }
+
+  #unvisited-panel.show { display: block; }
+
+  .panel-title {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--gold);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .panel-title::before {
+    content: '';
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--gold);
+    display: inline-block;
+  }
+
+  .unvisited-item {
+    font-size: 11px;
+    color: var(--text-muted);
+    padding: 3px 0;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    transition: color 0.15s;
+  }
+
+  .unvisited-item:hover { color: var(--text); }
+  .unvisited-item:last-child { border-bottom: none; }
+
+  /* Legend */
+  #legend {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    z-index: 800;
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 10px 14px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+  }
+
+  .legend-title {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--text-dim);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 7px;
+  }
+
+  .legend-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 5px;
+  }
+
+  .legend-row:last-child { margin-bottom: 0; }
+
+  .legend-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .legend-label { font-size: 11px; color: var(--text-muted); }
+
+  /* Zone overlay badge */
+  #zone-toggle {
+    position: absolute;
+    top: 12px;
+    left: calc(var(--sidebar-w) + 12px);
+    z-index: 800;
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    display: flex;
+    overflow: hidden;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+  }
+
+  .ztab {
+    padding: 7px 12px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-muted);
+    cursor: pointer;
+    letter-spacing: 0.5px;
+    transition: all 0.2s;
+    border-right: 1px solid var(--border);
+    background: transparent;
+    border-top: none; border-bottom: none; border-left: none;
+    text-transform: uppercase;
+  }
+
+  .ztab:last-child { border-right: none; }
+  .ztab:hover { background: var(--surface2); color: var(--text); }
+  .ztab.active { background: var(--accent-glow); color: var(--accent); }
+
+  /* Leaflet popup override */
+  .leaflet-popup-content-wrapper {
+    background: var(--surface) !important;
+    border: 1px solid var(--border2) !important;
+    border-radius: 10px !important;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.6) !important;
+    color: var(--text) !important;
+    font-family: var(--sans) !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
+
+  .leaflet-popup-tip { background: var(--surface2) !important; }
+
+  .popup-header {
+    padding: 12px 14px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .popup-kiln-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+
+  .popup-priority {
+    display: inline-block;
+    font-size: 9px;
+    padding: 2px 7px;
+    border-radius: 3px;
+    font-family: var(--mono);
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+
+  .popup-body {
+    padding: 10px 14px;
+  }
+
+  .popup-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    padding: 3px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .popup-row:last-child { border-bottom: none; }
+
+  .popup-key { color: var(--text-muted); }
+  .popup-val { color: var(--text); font-weight: 500; font-family: var(--mono); font-size: 10px; }
+
+  .popup-nav {
+    display: flex;
+    gap: 6px;
+    padding: 10px 14px;
+    border-top: 1px solid var(--border);
+  }
+
+  .popup-nav a {
+    flex: 1;
+    text-align: center;
+    padding: 6px 8px;
+    border-radius: 5px;
+    font-size: 10px;
+    font-family: var(--mono);
+    text-decoration: none;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    transition: all 0.2s;
+  }
+
+  .nav-gmap { background: rgba(59,130,246,0.15); color: var(--accent); border: 1px solid rgba(59,130,246,0.3); }
+  .nav-gmap:hover { background: rgba(59,130,246,0.3); }
+  .nav-osm { background: rgba(107,122,153,0.12); color: var(--text-muted); border: 1px solid var(--border2); }
+  .nav-osm:hover { background: rgba(107,122,153,0.25); color: var(--text); }
+
+  .leaflet-popup-close-button { color: var(--text-muted) !important; font-size: 16px !important; top: 8px !important; right: 10px !important; }
+
+  /* Cluster styling */
+  .marker-cluster-small,
+  .marker-cluster-medium,
+  .marker-cluster-large {
+    background-color: rgba(30, 37, 53, 0.85) !important;
+    border: 2px solid var(--accent) !important;
+  }
+
+  .marker-cluster div {
+    background-color: var(--accent) !important;
+    color: white !important;
+    font-family: var(--mono) !important;
+    font-weight: 700 !important;
+    font-size: 12px !important;
+  }
+
+  /* Loading overlay */
+  #loader {
+    position: fixed;
+    inset: 0;
+    background: var(--bg);
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    transition: opacity 0.5s;
+  }
+
+  #loader.hidden { opacity: 0; pointer-events: none; }
+
+  .loader-logo {
+    font-family: var(--mono);
+    font-size: 22px;
+    color: var(--accent);
+    letter-spacing: 4px;
+  }
+
+  .loader-sub {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-family: var(--mono);
+    letter-spacing: 2px;
+  }
+
+  .loader-bar {
+    width: 200px;
+    height: 2px;
+    background: var(--border2);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .loader-bar-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 2px;
+    animation: loadbar 1.2s ease-out forwards;
+  }
+
+  @keyframes loadbar {
+    from { width: 0%; }
+    to { width: 100%; }
+  }
+
+  /* Responsive */
+  @media(max-width: 640px) {
+    :root { --sidebar-w: 260px; }
+    .org-name { font-size: 9px; }
+    #sidebar { width: 220px; }
+    #zone-toggle { left: 232px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- LOADER -->
+<div id="loader">
+  <div class="loader-logo">NKEF</div>
+  <div class="loader-sub">FIELD MONITORING SYSTEM · BIHAR</div>
+  <div class="loader-bar"><div class="loader-bar-fill"></div></div>
+</div>
+
+<div id="app">
+
+  <!-- SIDEBAR -->
+  <div id="sidebar">
+    <div id="sidebar-header">
+      <div class="org-badge">
+        <div class="org-dot"></div>
+        <div class="org-name">Neev Ki Eent Foundation</div>
+      </div>
+      <div class="map-title">Brick Kiln Monitor</div>
+      <div class="map-subtitle">Bihar, India · GIS Field Intelligence</div>
+    </div>
+
+    <!-- Stats -->
+    <div id="stats-row">
+      <div class="stat-box" onclick="filterByPriority('All')" id="stat-all">
+        <div class="stat-num total" id="cnt-all">–</div>
+        <div class="stat-label">Total</div>
+      </div>
+      <div class="stat-box" onclick="filterByPriority('High')" id="stat-high">
+        <div class="stat-num red" id="cnt-high">–</div>
+        <div class="stat-label">High</div>
+      </div>
+      <div class="stat-box" onclick="filterByPriority('Medium')" id="stat-medium">
+        <div class="stat-num orange" id="cnt-medium">–</div>
+        <div class="stat-label">Medium</div>
+      </div>
+    </div>
+
+    <!-- Search -->
+    <div id="search-wrap">
+      <input id="search-input" type="text" placeholder="Search kilns..."/>
+    </div>
+
+    <!-- Filter tabs -->
+    <div id="filter-tabs">
+      <div class="ftab active-all" onclick="filterByPriority('All')" data-filter="All">ALL</div>
+      <div class="ftab" onclick="filterByPriority('High')" data-filter="High">HIGH</div>
+      <div class="ftab" onclick="filterByPriority('Medium')" data-filter="Medium">MED</div>
+      <div class="ftab" onclick="filterByPriority('Low')" data-filter="Low">LOW</div>
+    </div>
+
+    <!-- Kiln list -->
+    <div id="kiln-list"></div>
+
+    <!-- Footer -->
+    <div id="sidebar-footer">
+      <span class="footer-text">NKEF · <span id="footer-date"></span></span>
+      <div class="unvisited-badge" onclick="toggleUnvisited()">⚠ UNVISITED</div>
+    </div>
+  </div>
+
+  <!-- MAP -->
+  <div id="map-wrap">
+    <div id="map"></div>
+
+    <!-- Basemap toggle -->
+    <div id="zone-toggle">
+      <button class="ztab active" id="btn-street" onclick="switchBasemap('street')">STREET</button>
+      <button class="ztab" id="btn-satellite" onclick="switchBasemap('satellite')">SATELLITE</button>
+      <button class="ztab" id="btn-zones" onclick="toggleZones()">ZONES</button>
+    </div>
+
+    <!-- Map controls -->
+    <div id="map-controls">
+      <div class="ctrl-group">
+        <button class="ctrl-btn" onclick="showAll()">⬤ All Kilns</button>
+        <button class="ctrl-btn" onclick="filterByPriority('High')">🔴 High Priority</button>
+        <button class="ctrl-btn" onclick="filterByPriority('Medium')">🟠 Medium</button>
+        <button class="ctrl-btn" onclick="filterByPriority('Low')">🟢 Low</button>
+      </div>
+      <div class="ctrl-group">
+        <button class="ctrl-btn" onclick="fitAll()">⊡ Fit Map</button>
+      </div>
+    </div>
+
+    <!-- Legend -->
+    <div id="legend">
+      <div class="legend-title">Priority</div>
+      <div class="legend-row"><div class="legend-dot" style="background:var(--red);box-shadow:0 0 6px var(--red-glow)"></div><span class="legend-label">High — No Water &amp; No Toilet</span></div>
+      <div class="legend-row"><div class="legend-dot" style="background:var(--orange);box-shadow:0 0 6px var(--orange-glow)"></div><span class="legend-label">Medium — One Facility Missing</span></div>
+      <div class="legend-row"><div class="legend-dot" style="background:var(--green);box-shadow:0 0 6px var(--green-glow)"></div><span class="legend-label">Low — Facilities Present</span></div>
+    </div>
+
+    <!-- Unvisited panel -->
+    <div id="unvisited-panel">
+      <div class="panel-title">Not Visited (7+ Days)</div>
+      <div id="unvisited-list"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── DATA ───────────────────────────────────────────────────────────────────
+// Raw dataset — can be replaced by CSV fetch below
+const RAW_KILNS = [
+  ["RD Eent Udhyog",25.1343925,85.7658635],
+  ["RNS Eent Udhyog",25.1643851,85.793091],
+  ["Jai Maa Durga",25.11825,85.710333],
+  ["Mahesh Eent Udoyog",25.1220216,85.6863079],
+  ["JMJ Udoyog",25.1379341,85.6959686],
+  ["Lake Eent Udoyog",25.1364455,85.701628],
+  ["SHAN",25.103944,85.645694],
+  ["JMM Eent Udoyog",25.1270516,85.7033472],
+  ["PRASAD Eent",25.10725,85.626889],
+  ["Raaj Eent Udoyog",25.1487329,85.7060358],
+  ["BSERA Eent",25.109694,85.623278],
+  ["Smart Eent Udhyog",25.1517979,85.7036959],
+  ["Satyam Eent Udhyog",25.1635344,85.686022],
+  ["RST Eent Udyog",25.160028,85.803944],
+  ["MKSI Eent",25.164583,85.743417],
+  ["Anil Eent Udhyog",25.1514284,85.7796392],
+  ["MRS Eent Udyog",25.161139,85.801778],
+  ["RD-1",25.142833,85.753972],
+  ["MS Kunal Eent Udyog",25.163694,85.796083],
+  ["Jai Maa Tara",25.1886966,85.7636206],
+  ["Mirjapur Eent Udhyog",25.1960958,85.7595337],
+  ["Bhawani Eent Udhyog",25.219035,85.8029883],
+  ["Hero Eent Udhyog",25.2058526,85.8340659],
+  ["BRP Eent Udyog",25.164222,85.801361],
+  ["SMS",25.167981,85.7764358],
+  ["Kumar Eent Udyog",25.1796152,85.730607],
+  ["Shankar Eent Udhyog",25.1590817,85.7811733],
+  ["MRPS Eent Udhyog",25.1642767,85.74432],
+  ["TATA Eent Udhyog",25.1657872,85.735435],
+  ["RBF Eent Udhyog",25.1400146,85.7296451],
+  ["RBF 2 Eent Udhyog",25.1228067,85.7361883],
+  ["MAA Eent Udhyog",25.1659997,85.7964022],
+  ["BITTU Eent Udhyog",25.1939183,85.814235],
+  ["NAYAK Eent Udhyog",25.1883359,85.763941],
+  ["Anupurna (AEU)",25.238611,85.772917],
+  ["JMD Eent Udhyog",25.2235216,85.7658635],
+  ["TRIDEV Eent Udhyog",25.2249033,85.7632433],
+  ["RNR Eent Udyog",25.251,85.766056],
+  ["RAJA Eent Udhyog",25.1850323,85.7004601],
+  ["MRST",25.0889419,85.7286832],
+  ["SHRI RAM Eent Udhyog",25.2113903,85.8175386],
+  ["SHIVAM Eent Udhyog",25.2086584,85.8286258],
+  ["BRS (JMR) Eent Udhyog",25.1849333,85.7864067],
+  ["Maa veshanovi Eent Udhyog",25.2146154,85.7840969],
+  ["Teus Eent Udhyog",25.2148533,85.7841509],
+  ["ABF Eent Udoyog",25.24231,85.7449223],
+  ["8585 Eent Udoyog",25.2254971,85.7187427],
+  ["Lucky Eent Udoyog",25.2352079,85.7607367],
+  ["SPM Eent Udoyog",25.1724224,85.7474757],
+  ["Birla Eent Udoyog",25.163935,85.7254768],
+  ["New Kumar Eent Udhyog",25.1725983,85.7297683],
+  ["Sharda Eent Udhyog",25.1704949,85.7266716],
+  ["555 Eent Udoy",25.1658884,85.7232554],
+  ["SSD Eent Udoyog",25.1694905,85.790529],
+  ["AJ Eent Udoyog",25.2651993,85.7751545]
+];
+
+// Intern names pool
+const INTERNS = ["Priya Kumari","Ravi Shankar","Anjali Singh","Deepak Verma","Sunita Devi","Mohit Kumar"];
+const ZONES = ["Zone A","Zone B","Zone C","Zone D","Zone E"];
+const PRIORITIES = ["High","Medium","Low","Low","Medium","High","Low","Medium"];
+
+// Build full kiln dataset with simulated field data
+const KILNS = RAW_KILNS.map((r, i) => {
+  const p = PRIORITIES[i % PRIORITIES.length];
+  const water = p === "High" ? "No" : (p === "Medium" ? (i % 2 === 0 ? "No" : "Yes") : "Yes");
+  const toilet = p === "High" ? "No" : (p === "Medium" ? (i % 2 !== 0 ? "No" : "Yes") : "Yes");
+  const daysAgo = i % 5 === 0 ? null : Math.floor(Math.random() * 14);
+  return {
+    name: r[0], lat: r[1], lng: r[2],
+    intern: INTERNS[i % INTERNS.length],
+    water, toilet,
+    priority: p,
+    zone: clusterZone(r[1], r[2]),
+    workers: 30 + Math.floor(Math.random() * 120),
+    children: 5 + Math.floor(Math.random() * 40),
+    visitDate: daysAgo === null ? null : new Date(Date.now() - daysAgo * 86400000),
+    daysSince: daysAgo
+  };
+});
+
+function clusterZone(lat, lng) {
+  if (lat < 25.13) return "Zone A";
+  if (lat < 25.16 && lng < 25.76) return "Zone B";
+  if (lat < 25.18) return "Zone C";
+  if (lat < 25.22) return "Zone D";
+  return "Zone E";
+}
+
+// ─── MAP INIT ────────────────────────────────────────────────────────────────
+const map = L.map('map', { zoomControl: false, attributionControl: false });
+
+L.control.zoom({ position: 'topright' }).addTo(map);
+
+const tiles = {
+  street: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 19 }),
+  satellite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 })
+};
+
+tiles.street.addTo(map);
+
+map.setView([25.175, 85.750], 11);
+
+// ─── MARKER CLUSTER ──────────────────────────────────────────────────────────
+let clusterGroup = L.markerClusterGroup({
+  maxClusterRadius: 50,
+  iconCreateFunction: (cluster) => {
+    const count = cluster.getChildCount();
+    return L.divIcon({
+      html: `<div style="background:var(--accent);color:#fff;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-weight:700;font-size:13px;border:2px solid rgba(255,255,255,0.2);">${count}</div>`,
+      className: '',
+      iconSize: [36, 36]
+    });
+  }
+});
+
+map.addLayer(clusterGroup);
+
+// ─── ZONE POLYGONS ───────────────────────────────────────────────────────────
+const ZONE_COLORS = ['#3b82f6','#8b5cf6','#06b6d4','#f59e0b','#ec4899'];
+let zoneLayerGroup = L.layerGroup();
+let zonesVisible = false;
+
+function buildZonePolygons() {
+  const zoneMap = {};
+  KILNS.forEach(k => {
+    if (!zoneMap[k.zone]) zoneMap[k.zone] = [];
+    zoneMap[k.zone].push([k.lat, k.lng]);
+  });
+  let ci = 0;
+  Object.entries(zoneMap).forEach(([zname, points]) => {
+    const col = ZONE_COLORS[ci++ % ZONE_COLORS.length];
+    const hull = convexHull(points);
+    if (hull.length < 3) return;
+    const padded = hull.map(p => [p[0] + (Math.random()-0.5)*0.003, p[1] + (Math.random()-0.5)*0.003]);
+    L.polygon(padded, {
+      color: col, fillColor: col, fillOpacity: 0.06,
+      weight: 1.5, opacity: 0.5, dashArray: '4 4'
+    }).bindTooltip(`<span style="font-family:var(--mono);font-size:11px;color:${col}">${zname}</span>`, { permanent: true, direction: 'center', className: 'zone-label' })
+    .addTo(zoneLayerGroup);
+  });
+}
+
+function convexHull(pts) {
+  if (pts.length < 3) return pts;
+  pts.sort((a,b) => a[0]-b[0] || a[1]-b[1]);
+  const cross = (O,A,B) => (A[0]-O[0])*(B[1]-O[1])-(A[1]-O[1])*(B[0]-O[0]);
+  const lower = [], upper = [];
+  for (const p of pts) {
+    while (lower.length >= 2 && cross(lower[lower.length-2], lower[lower.length-1], p) <= 0) lower.pop();
+    lower.push(p);
+  }
+  for (let i = pts.length-1; i >= 0; i--) {
+    const p = pts[i];
+    while (upper.length >= 2 && cross(upper[upper.length-2], upper[upper.length-1], p) <= 0) upper.pop();
+    upper.push(p);
+  }
+  upper.pop(); lower.pop();
+  return lower.concat(upper);
+}
+
+// ─── MARKERS ─────────────────────────────────────────────────────────────────
+const MARKER_COLORS = { High: '#ef4444', Medium: '#f97316', Low: '#22c55e' };
+const markers = {};
+let activeFilter = 'All';
+let activeItemEl = null;
+
+function makeIcon(priority, highlight = false) {
+  const col = MARKER_COLORS[priority] || '#6b7a99';
+  const size = highlight ? 18 : 14;
+  const ring = highlight ? `box-shadow:0 0 0 3px ${col}55, 0 0 12px ${col}88;` : `box-shadow:0 0 6px ${col}66;`;
+  return L.divIcon({
+    html: `<div style="width:${size}px;height:${size}px;border-radius:50%;background:${col};border:2px solid rgba(255,255,255,0.25);${ring}"></div>`,
+    className: '',
+    iconSize: [size, size],
+    iconAnchor: [size/2, size/2],
+    popupAnchor: [0, -size/2]
+  });
+}
+
+function makePopup(k) {
+  const visitStr = k.visitDate ? k.visitDate.toLocaleDateString('en-IN') : 'Not visited';
+  const dayStr = k.daysSince !== null ? `${k.daysSince}d ago` : '—';
+  const priorityStyle = { High: 'badge-high', Medium: 'badge-medium', Low: 'badge-low' }[k.priority];
+  return `
+    <div class="popup-header">
+      <div class="popup-kiln-name">${k.name}</div>
+      <span class="popup-priority ${priorityStyle}">${k.priority.toUpperCase()}</span>
+    </div>
+    <div class="popup-body">
+      <div class="popup-row"><span class="popup-key">Zone</span><span class="popup-val">${k.zone}</span></div>
+      <div class="popup-row"><span class="popup-key">Intern</span><span class="popup-val">${k.intern}</span></div>
+      <div class="popup-row"><span class="popup-key">Last Visit</span><span class="popup-val">${visitStr}</span></div>
+      <div class="popup-row"><span class="popup-key">Since Visit</span><span class="popup-val">${dayStr}</span></div>
+      <div class="popup-row"><span class="popup-key">Workers</span><span class="popup-val">${k.workers}</span></div>
+      <div class="popup-row"><span class="popup-key">Children</span><span class="popup-val">${k.children}</span></div>
+      <div class="popup-row"><span class="popup-key">Drinking Water</span><span class="popup-val">${k.water}</span></div>
+      <div class="popup-row"><span class="popup-key">Toilet</span><span class="popup-val">${k.toilet}</span></div>
+      <div class="popup-row"><span class="popup-key">Lat / Lng</span><span class="popup-val">${k.lat.toFixed(5)}, ${k.lng.toFixed(5)}</span></div>
+    </div>
+    <div class="popup-nav">
+      <a class="nav-gmap" href="https://www.google.com/maps/dir/?api=1&destination=${k.lat},${k.lng}" target="_blank">Google Maps</a>
+      <a class="nav-osm" href="https://www.openstreetmap.org/?mlat=${k.lat}&mlon=${k.lng}&zoom=16" target="_blank">OpenStreetMap</a>
+    </div>`;
+}
+
+KILNS.forEach((k, idx) => {
+  const marker = L.marker([k.lat, k.lng], { icon: makeIcon(k.priority) });
+  marker.bindPopup(makePopup(k), { maxWidth: 280, minWidth: 260 });
+  markers[idx] = marker;
+  clusterGroup.addLayer(marker);
+});
+
+// ─── SIDEBAR LIST ─────────────────────────────────────────────────────────────
+function renderList(data) {
+  const list = document.getElementById('kiln-list');
+  list.innerHTML = '';
+
+  const byZone = {};
+  data.forEach(k => {
+    if (!byZone[k.zone]) byZone[k.zone] = [];
+    byZone[k.zone].push(k);
+  });
+
+  Object.entries(byZone).forEach(([zone, kilns]) => {
+    const hdr = document.createElement('div');
+    hdr.className = 'zone-header';
+    hdr.textContent = `${zone} · ${kilns.length} kilns`;
+    list.appendChild(hdr);
+
+    kilns.forEach(k => {
+      const idx = KILNS.indexOf(k);
+      const item = document.createElement('div');
+      item.className = 'kiln-item';
+      item.id = `ki-${idx}`;
+      const dotCls = { High:'dot-high', Medium:'dot-medium', Low:'dot-low' }[k.priority];
+      const badgeCls = { High:'badge-high', Medium:'badge-medium', Low:'badge-low' }[k.priority];
+      item.innerHTML = `
+        <div class="kiln-dot ${dotCls}"></div>
+        <div class="kiln-info">
+          <div class="kiln-name">${k.name}</div>
+          <div class="kiln-meta">${k.zone} · ${k.intern.split(' ')[0]}</div>
+        </div>
+        <div class="kiln-badge ${badgeCls}">${k.priority.toUpperCase()}</div>`;
+      item.onclick = () => zoomToKiln(idx, item);
+      list.appendChild(item);
+    });
+  });
+}
+
+function zoomToKiln(idx, itemEl) {
+  const k = KILNS[idx];
+  map.setView([k.lat, k.lng], 15, { animate: true });
+  setTimeout(() => markers[idx].openPopup(), 500);
+
+  if (activeItemEl) activeItemEl.classList.remove('active');
+  itemEl.classList.add('active');
+  activeItemEl = itemEl;
+}
+
+// ─── FILTER ───────────────────────────────────────────────────────────────────
+function filterByPriority(p) {
+  activeFilter = p;
+
+  // Tabs
+  document.querySelectorAll('.ftab').forEach(t => {
+    t.className = 'ftab';
+    if (t.dataset.filter === p) {
+      t.className = 'ftab active-' + p.toLowerCase();
+    }
+  });
+
+  // Stats highlight
+  ['all','high','medium'].forEach(s => document.getElementById(`stat-${s}`).classList.remove('active'));
+  if (p === 'All') document.getElementById('stat-all').classList.add('active');
+  else if (p === 'High') document.getElementById('stat-high').classList.add('active');
+  else if (p === 'Medium') document.getElementById('stat-medium').classList.add('active');
+
+  // Rebuild cluster
+  clusterGroup.clearLayers();
+  const visible = p === 'All' ? KILNS : KILNS.filter(k => k.priority === p);
+  visible.forEach((k) => {
+    const idx = KILNS.indexOf(k);
+    clusterGroup.addLayer(markers[idx]);
+  });
+
+  // Search-aware list
+  const q = document.getElementById('search-input').value.trim().toLowerCase();
+  const listData = visible.filter(k => !q || k.name.toLowerCase().includes(q) || k.zone.toLowerCase().includes(q));
+  renderList(listData);
+}
+
+function showAll() { filterByPriority('All'); }
+function fitAll() { clusterGroup.clearLayers(); KILNS.forEach((k,i) => clusterGroup.addLayer(markers[i])); map.fitBounds(clusterGroup.getBounds(), { padding: [30,30] }); }
+
+// ─── SEARCH ──────────────────────────────────────────────────────────────────
+document.getElementById('search-input').addEventListener('input', function() {
+  const q = this.value.trim().toLowerCase();
+  const base = activeFilter === 'All' ? KILNS : KILNS.filter(k => k.priority === activeFilter);
+  const filtered = q ? base.filter(k => k.name.toLowerCase().includes(q) || k.intern.toLowerCase().includes(q) || k.zone.toLowerCase().includes(q)) : base;
+  renderList(filtered);
+});
+
+// ─── BASEMAP ─────────────────────────────────────────────────────────────────
+let currentBase = 'street';
+function switchBasemap(type) {
+  if (type === currentBase) return;
+  map.removeLayer(tiles[currentBase]);
+  map.addLayer(tiles[type]);
+  currentBase = type;
+  document.getElementById('btn-street').classList.toggle('active', type === 'street');
+  document.getElementById('btn-satellite').classList.toggle('active', type === 'satellite');
+}
+
+// ─── ZONES ───────────────────────────────────────────────────────────────────
+function toggleZones() {
+  zonesVisible = !zonesVisible;
+  document.getElementById('btn-zones').classList.toggle('active', zonesVisible);
+  if (zonesVisible) { zoneLayerGroup.addTo(map); }
+  else { map.removeLayer(zoneLayerGroup); }
+}
+
+// ─── UNVISITED ────────────────────────────────────────────────────────────────
+function toggleUnvisited() {
+  const panel = document.getElementById('unvisited-panel');
+  panel.classList.toggle('show');
+}
+
+function buildUnvisitedPanel() {
+  const unvisited = KILNS.filter(k => k.daysSince === null || k.daysSince >= 7);
+  const list = document.getElementById('unvisited-list');
+  list.innerHTML = '';
+  if (!unvisited.length) {
+    list.innerHTML = '<div class="unvisited-item" style="color:var(--green)">All kilns visited within 7 days ✓</div>';
+    return;
+  }
+  unvisited.forEach(k => {
+    const idx = KILNS.indexOf(k);
+    const div = document.createElement('div');
+    div.className = 'unvisited-item';
+    div.textContent = `${k.name} — ${k.daysSince === null ? 'Never' : k.daysSince + 'd'}`;
+    div.onclick = () => {
+      map.setView([k.lat, k.lng], 15, { animate: true });
+      setTimeout(() => markers[idx].openPopup(), 500);
+    };
+    list.appendChild(div);
+  });
+}
+
+// ─── STATS ───────────────────────────────────────────────────────────────────
+function updateStats() {
+  const h = KILNS.filter(k => k.priority === 'High').length;
+  const m = KILNS.filter(k => k.priority === 'Medium').length;
+  document.getElementById('cnt-all').textContent = KILNS.length;
+  document.getElementById('cnt-high').textContent = h;
+  document.getElementById('cnt-medium').textContent = m;
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+document.getElementById('footer-date').textContent = new Date().toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' });
+
+buildZonePolygons();
+updateStats();
+renderList(KILNS);
+buildUnvisitedPanel();
+
+setTimeout(() => {
+  document.getElementById('loader').classList.add('hidden');
+}, 1400);
+
+// ─── OPTIONAL: LIVE CSV FETCH ──────────────────────────────────────────────
+// Replace YOUR_SHEET_ID below with your actual Google Sheet ID
+// and make sure the sheet is published to web as CSV
+// 
+// async function loadFromSheets() {
+//   const SHEET_ID = 'YOUR_GOOGLE_SHEET_ID';
+//   const GID = '0'; // sheet tab gid
+//   const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${GID}`;
+//   try {
+//     const res = await fetch(url);
+//     const csv = await res.text();
+//     const rows = csv.split('\n').slice(1); // skip header
+//     rows.forEach((row, i) => {
+//       const cols = row.split(',');
+//       if (cols.length < 3) return;
+//       const name = cols[0].trim();
+//       const lat = parseFloat(cols[1]);
+//       const lng = parseFloat(cols[2]);
+//       const priority = cols[13]?.trim() || 'Low';
+//       const intern = cols[4]?.trim() || '—';
+//       // Update KILNS[i] or create new entries as needed
+//     });
+//   } catch(e) { console.warn('Sheet fetch failed:', e); }
+// }
+// loadFromSheets();
+
+</script>
+</body>
+</html>
